@@ -1,0 +1,23 @@
+[package]
+name = "tesela"
+description = "Window snapping for macOS: drag to screen edges or use shortcuts to tile windows in halves, thirds or fourths"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "tesela"
+path = "src/main.rs"
+
+[dependencies]
+tesela-core = { path = "../tesela-core" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSGeometry", "NSString", "NSThread", "NSURL"] }
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSScreen", "NSWindow", "NSView", "NSColor", "NSGraphics", "NSWorkspace", "NSAlert"] }
+global-hotkey = "0.10"
+tray-icon = "0.27"

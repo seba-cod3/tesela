@@ -1,0 +1,11 @@
+[package]
+name = "tesela-core"
+description = "Platform-independent window layout, snapping and config logic for Tesela"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
