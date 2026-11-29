@@ -74,9 +74,21 @@ impl Action {
             Action::BottomRight => Layout::BottomRight,
             Action::Maximize => Layout::Maximize,
             Action::Center => Layout::Center,
-            Action::Column(i) => Layout::Columns { start: i, span: 1, of: n },
-            Action::ColumnsLeft => Layout::Columns { start: 0, span: n.saturating_sub(1), of: n },
-            Action::ColumnsRight => Layout::Columns { start: 1, span: n.saturating_sub(1), of: n },
+            Action::Column(i) => Layout::Columns {
+                start: i,
+                span: 1,
+                of: n,
+            },
+            Action::ColumnsLeft => Layout::Columns {
+                start: 0,
+                span: n.saturating_sub(1),
+                of: n,
+            },
+            Action::ColumnsRight => Layout::Columns {
+                start: 1,
+                span: n.saturating_sub(1),
+                of: n,
+            },
             Action::Restore | Action::NextDisplay | Action::PreviousDisplay => return None,
         };
         l.is_valid().then_some(l)
@@ -84,8 +96,10 @@ impl Action {
 
     /// Whether the action does anything with the given column count.
     pub fn available(self, columns: u8) -> bool {
-        matches!(self, Action::Restore | Action::NextDisplay | Action::PreviousDisplay)
-            || self.layout(columns).is_some()
+        matches!(
+            self,
+            Action::Restore | Action::NextDisplay | Action::PreviousDisplay
+        ) || self.layout(columns).is_some()
     }
 
     /// Menu label in Spanish, adapted to the column mode.
@@ -164,19 +178,65 @@ mod tests {
 
     #[test]
     fn thirds_mode() {
-        assert_eq!(Action::Column(0).layout(3), Some(Layout::Columns { start: 0, span: 1, of: 3 }));
-        assert_eq!(Action::Column(3).layout(3), None, "no fourth column in thirds mode");
-        assert_eq!(Action::ColumnsLeft.layout(3), Some(Layout::Columns { start: 0, span: 2, of: 3 }));
-        assert_eq!(Action::ColumnsRight.layout(3), Some(Layout::Columns { start: 1, span: 2, of: 3 }));
+        assert_eq!(
+            Action::Column(0).layout(3),
+            Some(Layout::Columns {
+                start: 0,
+                span: 1,
+                of: 3
+            })
+        );
+        assert_eq!(
+            Action::Column(3).layout(3),
+            None,
+            "no fourth column in thirds mode"
+        );
+        assert_eq!(
+            Action::ColumnsLeft.layout(3),
+            Some(Layout::Columns {
+                start: 0,
+                span: 2,
+                of: 3
+            })
+        );
+        assert_eq!(
+            Action::ColumnsRight.layout(3),
+            Some(Layout::Columns {
+                start: 1,
+                span: 2,
+                of: 3
+            })
+        );
         assert!(!Action::Column(3).available(3));
         assert!(Action::Restore.available(3));
     }
 
     #[test]
     fn fourths_mode() {
-        assert_eq!(Action::Column(3).layout(4), Some(Layout::Columns { start: 3, span: 1, of: 4 }));
-        assert_eq!(Action::ColumnsLeft.layout(4), Some(Layout::Columns { start: 0, span: 3, of: 4 }));
-        assert_eq!(Action::ColumnsRight.layout(4), Some(Layout::Columns { start: 1, span: 3, of: 4 }));
+        assert_eq!(
+            Action::Column(3).layout(4),
+            Some(Layout::Columns {
+                start: 3,
+                span: 1,
+                of: 4
+            })
+        );
+        assert_eq!(
+            Action::ColumnsLeft.layout(4),
+            Some(Layout::Columns {
+                start: 0,
+                span: 3,
+                of: 4
+            })
+        );
+        assert_eq!(
+            Action::ColumnsRight.layout(4),
+            Some(Layout::Columns {
+                start: 1,
+                span: 3,
+                of: 4
+            })
+        );
         assert_eq!(Action::ColumnsLeft.label(4), "Tres cuartos izquierda");
         assert_eq!(Action::Column(1).label(4), "2º cuarto");
         assert_eq!(Action::Column(1).label(3), "2º tercio");
@@ -184,7 +244,11 @@ mod tests {
 
     #[test]
     fn non_layout_actions() {
-        for a in [Action::Restore, Action::NextDisplay, Action::PreviousDisplay] {
+        for a in [
+            Action::Restore,
+            Action::NextDisplay,
+            Action::PreviousDisplay,
+        ] {
             assert_eq!(a.layout(3), None);
         }
     }

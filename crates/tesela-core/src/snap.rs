@@ -19,7 +19,12 @@ pub struct SnapZones {
 
 impl Default for SnapZones {
     fn default() -> Self {
-        Self { edge_threshold: 5.0, corner_size: 40.0, columns: 3, snap_on_shared_edges: false }
+        Self {
+            edge_threshold: 5.0,
+            corner_size: 40.0,
+            columns: 3,
+            snap_on_shared_edges: false,
+        }
     }
 }
 
@@ -97,7 +102,11 @@ impl SnapZones {
             let n = self.columns.clamp(1, 12);
             let rel = ((p.x - fr.x) / fr.w).clamp(0.0, 0.999_999);
             let col = (rel * f64::from(n)).floor() as u8;
-            Layout::Columns { start: col.min(n - 1), span: 1, of: n }
+            Layout::Columns {
+                start: col.min(n - 1),
+                span: 1,
+                of: n,
+            }
         } else {
             return None;
         };
@@ -115,7 +124,10 @@ fn edge_is_shared(screens: &[Screen], screen: usize, edge: Edge, p: Point) -> bo
         Edge::Top => Point::new(p.x, fr.y - 1.0),
         Edge::Bottom => Point::new(p.x, fr.max_y()),
     };
-    screens.iter().enumerate().any(|(i, s)| i != screen && s.frame.contains(probe))
+    screens
+        .iter()
+        .enumerate()
+        .any(|(i, s)| i != screen && s.frame.contains(probe))
 }
 
 /// Convenience: the preview frame for a zone.
@@ -135,7 +147,9 @@ mod tests {
     }
 
     fn z(p: (f64, f64)) -> Option<Layout> {
-        SnapZones::default().zone_at(Point::new(p.0, p.1), &one()).map(|z| z.layout)
+        SnapZones::default()
+            .zone_at(Point::new(p.0, p.1), &one())
+            .map(|z| z.layout)
     }
 
     #[test]
@@ -166,17 +180,59 @@ mod tests {
     #[test]
     fn bottom_edge_thirds() {
         let col = |x| z((x, 899.0));
-        assert_eq!(col(100.0), Some(Layout::Columns { start: 0, span: 1, of: 3 }));
-        assert_eq!(col(720.0), Some(Layout::Columns { start: 1, span: 1, of: 3 }));
-        assert_eq!(col(1300.0), Some(Layout::Columns { start: 2, span: 1, of: 3 }));
+        assert_eq!(
+            col(100.0),
+            Some(Layout::Columns {
+                start: 0,
+                span: 1,
+                of: 3
+            })
+        );
+        assert_eq!(
+            col(720.0),
+            Some(Layout::Columns {
+                start: 1,
+                span: 1,
+                of: 3
+            })
+        );
+        assert_eq!(
+            col(1300.0),
+            Some(Layout::Columns {
+                start: 2,
+                span: 1,
+                of: 3
+            })
+        );
     }
 
     #[test]
     fn bottom_edge_fourths() {
-        let zones = SnapZones { columns: 4, ..Default::default() };
-        let col = |x| zones.zone_at(Point::new(x, 899.0), &one()).map(|z| z.layout);
-        assert_eq!(col(1100.0), Some(Layout::Columns { start: 3, span: 1, of: 4 }));
-        assert_eq!(col(400.0), Some(Layout::Columns { start: 1, span: 1, of: 4 }));
+        let zones = SnapZones {
+            columns: 4,
+            ..Default::default()
+        };
+        let col = |x| {
+            zones
+                .zone_at(Point::new(x, 899.0), &one())
+                .map(|z| z.layout)
+        };
+        assert_eq!(
+            col(1100.0),
+            Some(Layout::Columns {
+                start: 3,
+                span: 1,
+                of: 4
+            })
+        );
+        assert_eq!(
+            col(400.0),
+            Some(Layout::Columns {
+                start: 1,
+                span: 1,
+                of: 4
+            })
+        );
     }
 
     #[test]
@@ -186,7 +242,10 @@ mod tests {
     }
 
     fn two_side_by_side() -> Vec<Screen> {
-        vec![Screen::full(MAIN), Screen::full(Rect::new(1440.0, 0.0, 1920.0, 1080.0))]
+        vec![
+            Screen::full(MAIN),
+            Screen::full(Rect::new(1440.0, 0.0, 1920.0, 1080.0)),
+        ]
     }
 
     #[test]
@@ -198,11 +257,17 @@ mod tests {
         // Outer edges still work and report the right display.
         assert_eq!(
             zones.zone_at(Point::new(3359.0, 500.0), &s),
-            Some(Zone { screen: 1, layout: Layout::RightHalf })
+            Some(Zone {
+                screen: 1,
+                layout: Layout::RightHalf
+            })
         );
         assert_eq!(
             zones.zone_at(Point::new(0.0, 450.0), &s),
-            Some(Zone { screen: 0, layout: Layout::LeftHalf })
+            Some(Zone {
+                screen: 0,
+                layout: Layout::LeftHalf
+            })
         );
     }
 
@@ -215,17 +280,26 @@ mod tests {
         let zones = SnapZones::default();
         assert_eq!(
             zones.zone_at(Point::new(1440.0, 950.0), &s),
-            Some(Zone { screen: 1, layout: Layout::LeftHalf })
+            Some(Zone {
+                screen: 1,
+                layout: Layout::LeftHalf
+            })
         );
     }
 
     #[test]
     fn shared_edge_can_be_enabled() {
         let s = two_side_by_side();
-        let zones = SnapZones { snap_on_shared_edges: true, ..Default::default() };
+        let zones = SnapZones {
+            snap_on_shared_edges: true,
+            ..Default::default()
+        };
         assert_eq!(
             zones.zone_at(Point::new(1439.0, 450.0), &s),
-            Some(Zone { screen: 0, layout: Layout::RightHalf })
+            Some(Zone {
+                screen: 0,
+                layout: Layout::RightHalf
+            })
         );
     }
 
@@ -244,21 +318,36 @@ mod tests {
 
     #[test]
     fn display_above() {
-        let s = vec![Screen::full(MAIN), Screen::full(Rect::new(0.0, -1080.0, 1920.0, 1080.0))];
+        let s = vec![
+            Screen::full(MAIN),
+            Screen::full(Rect::new(0.0, -1080.0, 1920.0, 1080.0)),
+        ];
         let zones = SnapZones::default();
         // Top of primary is shared with the display above in [0, 1440).
         assert_eq!(zones.zone_at(Point::new(720.0, 0.0), &s), None);
         assert_eq!(
             zones.zone_at(Point::new(960.0, -1080.0), &s),
-            Some(Zone { screen: 1, layout: Layout::Maximize })
+            Some(Zone {
+                screen: 1,
+                layout: Layout::Maximize
+            })
         );
     }
 
     #[test]
     fn preview_uses_visible_frame() {
         let s = one();
-        let zone = Zone { screen: 0, layout: Layout::Maximize };
-        assert_eq!(preview_frame(zone, &s, 0.0, Rect::default()), Some(s[0].visible));
-        assert_eq!(preview_frame(Zone { screen: 9, ..zone }, &s, 0.0, Rect::default()), None);
+        let zone = Zone {
+            screen: 0,
+            layout: Layout::Maximize,
+        };
+        assert_eq!(
+            preview_frame(zone, &s, 0.0, Rect::default()),
+            Some(s[0].visible)
+        );
+        assert_eq!(
+            preview_frame(Zone { screen: 9, ..zone }, &s, 0.0, Rect::default()),
+            None
+        );
     }
 }

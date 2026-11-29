@@ -28,11 +28,21 @@ pub struct MockWindows {
 
 impl MockWindows {
     pub fn new(screens: Vec<Screen>) -> Self {
-        Self { screens, ..Default::default() }
+        Self {
+            screens,
+            ..Default::default()
+        }
     }
 
     pub fn add_window(&mut self, id: u64, frame: Rect) {
-        self.windows.insert(id, MockWindow { frame, min_w: 0.0, min_h: 0.0 });
+        self.windows.insert(
+            id,
+            MockWindow {
+                frame,
+                min_w: 0.0,
+                min_h: 0.0,
+            },
+        );
     }
 
     pub fn remove_window(&mut self, id: u64) {
@@ -96,7 +106,12 @@ impl WindowSystem for MockWindows {
             return Err("write refused".into());
         }
         let win = self.windows.get_mut(w).ok_or("window gone")?;
-        win.frame = Rect::new(frame.x, frame.y, frame.w.max(win.min_w), frame.h.max(win.min_h));
+        win.frame = Rect::new(
+            frame.x,
+            frame.y,
+            frame.w.max(win.min_w),
+            frame.h.max(win.min_h),
+        );
         self.writes.push((*w, frame));
         Ok(())
     }

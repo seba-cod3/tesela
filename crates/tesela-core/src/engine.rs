@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use crate::action::Action;
-use crate::geometry::Rect;
+use crate::geometry::{Point, Rect};
 use crate::layout::{anchor_clamped, map_between, screen_for_frame, spatial_order, Layout, Screen};
 
 /// Stable identity of a window for the lifetime of the process.
@@ -28,6 +28,11 @@ pub trait WindowSystem {
         self.set_frame(w, frame)
     }
     fn screens(&mut self) -> Vec<Screen>;
+    /// The window under a screen point (used to find the window being
+    /// dragged). Defaults to the focused window.
+    fn window_at(&mut self, _p: Point) -> Option<Self::Window> {
+        self.focused_window()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -60,7 +65,11 @@ pub struct Engine {
 
 impl Engine {
     pub fn new(columns: u8, gap: f64) -> Self {
-        Self { columns, gap, history: HashMap::new() }
+        Self {
+            columns,
+            gap,
+            history: HashMap::new(),
+        }
     }
 
     /// Runs `action` on the focused window.
@@ -77,9 +86,14 @@ impl Engine {
         };
         match action {
             Action::Restore => self.restore(ws, &win),
-            Action::NextDisplay | Action::PreviousDisplay => {
-                self.move_to_display(ws, &win, frame, &screens, cur, action == Action::NextDisplay)
-            }
+            Action::NextDisplay | Action::PreviousDisplay => self.move_to_display(
+                ws,
+                &win,
+                frame,
+                &screens,
+                cur,
+                action == Action::NextDisplay,
+            ),
             other => match other.layout(self.columns) {
                 Some(layout) => self.apply(ws, &win, layout, &screens[cur], frame),
                 None => Outcome::NoOp("action not available with this column setting"),
@@ -110,7 +124,14 @@ impl Engine {
             if self.history.len() >= HISTORY_LIMIT && !self.history.contains_key(&id) {
                 self.history.clear();
             }
-            self.history.insert(id, Snapped { original, applied: actual, layout });
+            self.history.insert(
+                id,
+                Snapped {
+                    original,
+                    applied: actual,
+                    layout,
+                },
+            );
         }
         outcome
     }
@@ -141,7 +162,11 @@ impl Engine {
         let order = spatial_order(screens);
         let pos = order.iter().position(|&i| i == cur).unwrap_or(0);
         let n = order.len();
-        let next = order[if forward { (pos + 1) % n } else { (pos + n - 1) % n }];
+        let next = order[if forward {
+            (pos + 1) % n
+        } else {
+            (pos + n - 1) % n
+        }];
         let id = ws.window_id(win);
         // A snapped window keeps its layout on the new display.
         if let Some(s) = self.history.get(&id).copied() {
@@ -231,7 +256,10 @@ mod tests {
     fn fourth_column_noop_in_thirds_mode() {
         let mut ws = one_screen();
         let mut e = Engine::new(3, 0.0);
-        assert!(matches!(e.perform(&mut ws, Action::Column(3)), Outcome::NoOp(_)));
+        assert!(matches!(
+            e.perform(&mut ws, Action::Column(3)),
+            Outcome::NoOp(_)
+        ));
         assert_eq!(ws.frame_of(1), START);
         e.columns = 4;
         e.perform(&mut ws, Action::Column(3));
@@ -242,7 +270,10 @@ mod tests {
     fn no_focused_window() {
         let mut ws = MockWindows::new(vec![Screen::full(MAIN)]);
         let mut e = Engine::new(3, 0.0);
-        assert!(matches!(e.perform(&mut ws, Action::Maximize), Outcome::NoOp(_)));
+        assert!(matches!(
+            e.perform(&mut ws, Action::Maximize),
+            Outcome::NoOp(_)
+        ));
     }
 
     #[test]
@@ -255,7 +286,10 @@ mod tests {
         e.perform(&mut ws, Action::Restore);
         assert_eq!(ws.frame_of(1), START);
         // Second restore: nothing left.
-        assert!(matches!(e.perform(&mut ws, Action::Restore), Outcome::NoOp(_)));
+        assert!(matches!(
+            e.perform(&mut ws, Action::Restore),
+            Outcome::NoOp(_)
+        ));
     }
 
     #[test]
@@ -297,7 +331,10 @@ mod tests {
         let mut ws = one_screen();
         ws.fail_writes(true);
         let mut e = Engine::new(3, 0.0);
-        assert!(matches!(e.perform(&mut ws, Action::Maximize), Outcome::Failed(_)));
+        assert!(matches!(
+            e.perform(&mut ws, Action::Maximize),
+            Outcome::Failed(_)
+        ));
         assert_eq!(e.remembered(), 0, "failed snaps are not recorded");
     }
 
@@ -331,7 +368,10 @@ mod tests {
     fn single_display_noop() {
         let mut ws = one_screen();
         let mut e = Engine::new(3, 0.0);
-        assert!(matches!(e.perform(&mut ws, Action::NextDisplay), Outcome::NoOp(_)));
+        assert!(matches!(
+            e.perform(&mut ws, Action::NextDisplay),
+            Outcome::NoOp(_)
+        ));
     }
 
     #[test]
@@ -369,7 +409,10 @@ mod tests {
         e.perform(&mut ws, Action::Maximize);
         assert_eq!(e.remembered(), 1);
         e.forget(WindowId(1));
-        assert!(matches!(e.perform(&mut ws, Action::Restore), Outcome::NoOp(_)));
+        assert!(matches!(
+            e.perform(&mut ws, Action::Restore),
+            Outcome::NoOp(_)
+        ));
     }
 
     #[test]

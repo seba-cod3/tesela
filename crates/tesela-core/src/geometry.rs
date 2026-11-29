@@ -165,7 +165,10 @@ mod tests {
     fn flip_display_above_primary() {
         // A secondary display placed above the primary has negative y in AX.
         let appkit = Rect::new(0.0, 900.0, 1920.0, 1080.0);
-        assert_eq!(appkit.flip_y(900.0), Rect::new(0.0, -1080.0, 1920.0, 1080.0));
+        assert_eq!(
+            appkit.flip_y(900.0),
+            Rect::new(0.0, -1080.0, 1920.0, 1080.0)
+        );
     }
 
     #[test]

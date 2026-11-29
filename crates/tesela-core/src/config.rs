@@ -70,7 +70,12 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { columns: 3, gap: 0.0, drag: DragConfig::default(), shortcuts: BTreeMap::new() }
+        Self {
+            columns: 3,
+            gap: 0.0,
+            drag: DragConfig::default(),
+            shortcuts: BTreeMap::new(),
+        }
     }
 }
 
@@ -124,7 +129,10 @@ impl Config {
     fn validate_values(&self) -> Vec<String> {
         let mut errs = Vec::new();
         if !(3..=MAX_COLUMNS).contains(&self.columns) {
-            errs.push(format!("columns must be 3 (thirds) or 4 (fourths), got {}", self.columns));
+            errs.push(format!(
+                "columns must be 3 (thirds) or 4 (fourths), got {}",
+                self.columns
+            ));
         }
         if !(0.0..=200.0).contains(&self.gap) {
             errs.push(format!("gap must be between 0 and 200, got {}", self.gap));
@@ -149,8 +157,10 @@ impl Config {
     /// at once.
     pub fn bindings(&self) -> Result<Vec<Binding>, ConfigError> {
         let mut errs = self.validate_values();
-        let mut merged: BTreeMap<String, String> =
-            DEFAULT_SHORTCUTS.iter().map(|(a, k)| (a.to_string(), k.to_string())).collect();
+        let mut merged: BTreeMap<String, String> = DEFAULT_SHORTCUTS
+            .iter()
+            .map(|(a, k)| (a.to_string(), k.to_string()))
+            .collect();
         for (a, k) in &self.shortcuts {
             merged.insert(a.clone(), k.clone());
         }
@@ -159,7 +169,9 @@ impl Config {
         let mut seen: HashMap<Hotkey, Action> = HashMap::new();
         for action in Action::all() {
             let name = action.to_string();
-            let Some(spec) = merged.remove(&name) else { continue };
+            let Some(spec) = merged.remove(&name) else {
+                continue;
+            };
             let spec = spec.trim();
             if spec.is_empty() || spec.eq_ignore_ascii_case("none") {
                 continue;
@@ -175,7 +187,9 @@ impl Config {
                 continue;
             }
             if let Some(prev) = seen.insert(hotkey, action) {
-                errs.push(format!("shortcut {hotkey} is assigned to both {prev} and {name}"));
+                errs.push(format!(
+                    "shortcut {hotkey} is assigned to both {prev} and {name}"
+                ));
                 continue;
             }
             out.push(Binding { hotkey, action });
@@ -193,7 +207,11 @@ impl Config {
 
     /// The shortcut bound to `action`, if any (for menu display).
     pub fn hotkey_for(&self, action: Action) -> Option<Hotkey> {
-        self.bindings().ok()?.into_iter().find(|b| b.action == action).map(|b| b.hotkey)
+        self.bindings()
+            .ok()?
+            .into_iter()
+            .find(|b| b.action == action)
+            .map(|b| b.hotkey)
     }
 }
 
@@ -215,7 +233,10 @@ pub fn default_config_toml() -> String {
     s.push_str("# Length of the corner zones (points) that snap to quarters.\n");
     s.push_str(&format!("corner_size = {:.1}\n", d.drag.corner_size));
     s.push_str("# Also snap on edges shared between two displays.\n");
-    s.push_str(&format!("snap_on_shared_edges = {}\n\n", d.drag.snap_on_shared_edges));
+    s.push_str(&format!(
+        "snap_on_shared_edges = {}\n\n",
+        d.drag.snap_on_shared_edges
+    ));
     s.push_str("[shortcuts]\n");
     s.push_str("# Modifiers: ctrl, alt (option), shift, cmd. \"none\" disables a shortcut.\n");
     for (a, k) in DEFAULT_SHORTCUTS {
@@ -224,12 +245,76 @@ pub fn default_config_toml() -> String {
     s
 }
 
+/// Sets `key = value` inside `[table]` (or at the top level when `table` is
+/// `None`) in a TOML document, preserving comments and everything else.
+/// `value` must already be a TOML literal (`4`, `true`, `"x"`). Used by the
+/// menu bar toggles so the user's file keeps its formatting.
+pub fn set_toml_value(doc: &str, table: Option<&str>, key: &str, value: &str) -> String {
+    let mut lines: Vec<String> = doc.lines().map(str::to_string).collect();
+    let header = |l: &str| {
+        let t = l.trim();
+        (t.starts_with('[') && !t.starts_with("[["))
+            .then(|| t.trim_matches(|c| c == '[' || c == ']').trim().to_string())
+    };
+    let is_key = |l: &str| {
+        let t = l.trim_start();
+        t.strip_prefix(key)
+            .is_some_and(|rest| rest.trim_start().starts_with('='))
+    };
+    // Section boundaries: [start, end) of the target table body.
+    let (start, end) = match table {
+        None => (
+            0,
+            lines
+                .iter()
+                .position(|l| header(l).is_some())
+                .unwrap_or(lines.len()),
+        ),
+        Some(name) => match lines
+            .iter()
+            .position(|l| header(l).as_deref() == Some(name))
+        {
+            Some(h) => {
+                let end = lines[h + 1..]
+                    .iter()
+                    .position(|l| header(l).is_some())
+                    .map_or(lines.len(), |i| h + 1 + i);
+                (h + 1, end)
+            }
+            None => {
+                if lines.last().is_some_and(|l| !l.trim().is_empty()) {
+                    lines.push(String::new());
+                }
+                lines.push(format!("[{name}]"));
+                (lines.len(), lines.len())
+            }
+        },
+    };
+    let new_line = format!("{key} = {value}");
+    match (start..end).find(|&i| is_key(&lines[i])) {
+        Some(i) => lines[i] = new_line,
+        None => {
+            // Insert after the last non-empty line of the section.
+            let mut at = end;
+            while at > start && lines[at - 1].trim().is_empty() {
+                at -= 1;
+            }
+            lines.insert(at, new_line);
+        }
+    }
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn find(b: &[Binding], a: Action) -> Option<String> {
-        b.iter().find(|x| x.action == a).map(|x| x.hotkey.to_string())
+        b.iter()
+            .find(|x| x.action == a)
+            .map(|x| x.hotkey.to_string())
     }
 
     #[test]
@@ -253,9 +338,16 @@ mod tests {
         assert_eq!(find(&b, Action::Column(0)).as_deref(), Some("ctrl+alt+d"));
         assert_eq!(find(&b, Action::Column(1)).as_deref(), Some("ctrl+alt+f"));
         assert_eq!(find(&b, Action::Column(2)).as_deref(), Some("ctrl+alt+g"));
-        assert_eq!(find(&b, Action::Column(3)), None, "H inactive in thirds mode");
+        assert_eq!(
+            find(&b, Action::Column(3)),
+            None,
+            "H inactive in thirds mode"
+        );
         assert_eq!(find(&b, Action::ColumnsLeft).as_deref(), Some("ctrl+alt+e"));
-        assert_eq!(find(&b, Action::NextDisplay).as_deref(), Some("ctrl+alt+cmd+right"));
+        assert_eq!(
+            find(&b, Action::NextDisplay).as_deref(),
+            Some("ctrl+alt+cmd+right")
+        );
         assert_eq!(b.len(), Action::all().len() - 1);
     }
 
@@ -289,16 +381,24 @@ mod tests {
     #[test]
     fn duplicate_shortcut_is_error() {
         let err = Config::from_toml("[shortcuts]\ncenter = \"ctrl+alt+d\"").unwrap_err();
-        let ConfigError::Invalid(errs) = err else { panic!() };
+        let ConfigError::Invalid(errs) = err else {
+            panic!()
+        };
         assert_eq!(errs.len(), 1);
-        assert!(errs[0].contains("column_1") && errs[0].contains("center"), "{errs:?}");
+        assert!(
+            errs[0].contains("column_1") && errs[0].contains("center"),
+            "{errs:?}"
+        );
     }
 
     #[test]
     fn duplicate_with_inactive_column_is_fine() {
         // column_4 is inactive with 3 columns, so reusing H elsewhere is ok.
         let c = Config::from_toml("[shortcuts]\ncenter = \"ctrl+alt+h\"").unwrap();
-        assert_eq!(find(&c.bindings().unwrap(), Action::Center).as_deref(), Some("ctrl+alt+h"));
+        assert_eq!(
+            find(&c.bindings().unwrap(), Action::Center).as_deref(),
+            Some("ctrl+alt+h")
+        );
         // ...but conflicts once fourths are enabled.
         assert!(Config::from_toml("columns = 4\n[shortcuts]\ncenter = \"ctrl+alt+h\"").is_err());
     }
@@ -317,7 +417,9 @@ mod tests {
             "#,
         )
         .unwrap_err();
-        let ConfigError::Invalid(errs) = err else { panic!() };
+        let ConfigError::Invalid(errs) = err else {
+            panic!()
+        };
         assert_eq!(errs.len(), 5, "{errs:#?}");
         let text = ConfigError::Invalid(errs).to_string();
         assert!(text.contains("columns") && text.contains("bogus") && text.contains("nope"));
@@ -325,14 +427,24 @@ mod tests {
 
     #[test]
     fn unknown_field_and_bad_toml() {
-        assert!(matches!(Config::from_toml("colums = 3"), Err(ConfigError::Parse(_))));
-        assert!(matches!(Config::from_toml("columns = "), Err(ConfigError::Parse(_))));
-        assert!(matches!(Config::from_toml("columns = \"3\""), Err(ConfigError::Parse(_))));
+        assert!(matches!(
+            Config::from_toml("colums = 3"),
+            Err(ConfigError::Parse(_))
+        ));
+        assert!(matches!(
+            Config::from_toml("columns = "),
+            Err(ConfigError::Parse(_))
+        ));
+        assert!(matches!(
+            Config::from_toml("columns = \"3\""),
+            Err(ConfigError::Parse(_))
+        ));
     }
 
     #[test]
     fn snap_zones_follow_config() {
-        let c = Config::from_toml("columns = 4\n[drag]\nedge_threshold = 8\ncorner_size = 60").unwrap();
+        let c =
+            Config::from_toml("columns = 4\n[drag]\nedge_threshold = 8\ncorner_size = 60").unwrap();
         let z = c.snap_zones();
         assert_eq!((z.columns, z.edge_threshold, z.corner_size), (4, 8.0, 60.0));
     }
@@ -346,9 +458,59 @@ mod tests {
 
     #[test]
     fn serializes() {
-        let mut c = Config { columns: 4, gap: 8.0, ..Default::default() };
+        let mut c = Config {
+            columns: 4,
+            gap: 8.0,
+            ..Default::default()
+        };
         c.shortcuts.insert("center".into(), "ctrl+alt+x".into());
         let s = toml::to_string(&c).unwrap();
         assert_eq!(Config::from_toml(&s).unwrap(), c);
+    }
+
+    #[test]
+    fn set_value_top_level() {
+        let doc = "# hi\ncolumns = 3 # comment\ngap = 0\n\n[drag]\nenabled = true\n";
+        let out = set_toml_value(doc, None, "columns", "4");
+        assert_eq!(
+            out,
+            "# hi\ncolumns = 4\ngap = 0\n\n[drag]\nenabled = true\n"
+        );
+        assert_eq!(Config::from_toml(&out).unwrap().columns, 4);
+    }
+
+    #[test]
+    fn set_value_inserts_missing_key() {
+        let out = set_toml_value("gap = 2\n\n[drag]\nenabled = true\n", None, "columns", "4");
+        assert_eq!(out, "gap = 2\ncolumns = 4\n\n[drag]\nenabled = true\n");
+        let out = set_toml_value("", None, "columns", "4");
+        assert_eq!(Config::from_toml(&out).unwrap().columns, 4);
+    }
+
+    #[test]
+    fn set_value_in_table() {
+        let doc = default_config_toml();
+        let out = set_toml_value(&doc, Some("drag"), "enabled", "false");
+        let c = Config::from_toml(&out).unwrap();
+        assert!(!c.drag.enabled);
+        assert_eq!(c.drag.edge_threshold, DragConfig::default().edge_threshold);
+        // Does not touch keys with the same name in other tables.
+        assert_eq!(
+            out.matches("enabled").count(),
+            doc.matches("enabled").count()
+        );
+    }
+
+    #[test]
+    fn set_value_creates_table() {
+        let out = set_toml_value("columns = 3\n", Some("drag"), "enabled", "false");
+        assert_eq!(out, "columns = 3\n\n[drag]\nenabled = false\n");
+        assert!(!Config::from_toml(&out).unwrap().drag.enabled);
+    }
+
+    #[test]
+    fn set_value_does_not_match_key_prefix() {
+        let out = set_toml_value("columns_extra = 1\n", None, "columns", "4");
+        assert!(out.contains("columns_extra = 1") && out.contains("columns = 4"));
     }
 }

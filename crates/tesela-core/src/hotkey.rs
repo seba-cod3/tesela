@@ -80,7 +80,10 @@ impl fmt::Display for HotkeyError {
             HotkeyError::MissingKey => write!(f, "shortcut has modifiers but no key"),
             HotkeyError::MultipleKeys => write!(f, "shortcut has more than one non-modifier key"),
             HotkeyError::NoModifier => {
-                write!(f, "global shortcuts need at least one modifier (ctrl, alt, cmd, shift)")
+                write!(
+                    f,
+                    "global shortcuts need at least one modifier (ctrl, alt, cmd, shift)"
+                )
             }
         }
     }
@@ -217,7 +220,12 @@ impl fmt::Display for Key {
 impl fmt::Display for Hotkey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let m = &self.mods;
-        for (on, name) in [(m.ctrl, "ctrl"), (m.alt, "alt"), (m.shift, "shift"), (m.cmd, "cmd")] {
+        for (on, name) in [
+            (m.ctrl, "ctrl"),
+            (m.alt, "alt"),
+            (m.shift, "shift"),
+            (m.cmd, "cmd"),
+        ] {
             if on {
                 write!(f, "{name}+")?;
             }
@@ -295,15 +303,33 @@ mod tests {
         assert_eq!("ctrl+alt".parse::<Hotkey>(), Err(HotkeyError::MissingKey));
         assert_eq!("d".parse::<Hotkey>(), Err(HotkeyError::NoModifier));
         assert_eq!("ctrl+d+f".parse::<Hotkey>(), Err(HotkeyError::MultipleKeys));
-        assert!(matches!("ctrl+hyper+d".parse::<Hotkey>(), Err(HotkeyError::UnknownToken(_))));
-        assert!(matches!("ctrl++d".parse::<Hotkey>(), Err(HotkeyError::UnknownToken(_))));
-        assert!(matches!("ctrl+f0".parse::<Hotkey>(), Err(HotkeyError::UnknownToken(_))));
-        assert!(matches!("ctrl+f21".parse::<Hotkey>(), Err(HotkeyError::UnknownToken(_))));
+        assert!(matches!(
+            "ctrl+hyper+d".parse::<Hotkey>(),
+            Err(HotkeyError::UnknownToken(_))
+        ));
+        assert!(matches!(
+            "ctrl++d".parse::<Hotkey>(),
+            Err(HotkeyError::UnknownToken(_))
+        ));
+        assert!(matches!(
+            "ctrl+f0".parse::<Hotkey>(),
+            Err(HotkeyError::UnknownToken(_))
+        ));
+        assert!(matches!(
+            "ctrl+f21".parse::<Hotkey>(),
+            Err(HotkeyError::UnknownToken(_))
+        ));
     }
 
     #[test]
     fn display_round_trips() {
-        for s in ["ctrl+alt+d", "ctrl+alt+cmd+left", "shift+cmd+f5", "ctrl+alt+backspace", "alt+/"] {
+        for s in [
+            "ctrl+alt+d",
+            "ctrl+alt+cmd+left",
+            "shift+cmd+f5",
+            "ctrl+alt+backspace",
+            "alt+/",
+        ] {
             let h = hk(s);
             assert_eq!(h.to_string(), s);
             assert_eq!(hk(&h.to_string()), h);

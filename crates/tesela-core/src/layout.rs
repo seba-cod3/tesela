@@ -18,7 +18,10 @@ impl Screen {
 
     /// A display without menu bar or Dock (useful in tests).
     pub const fn full(frame: Rect) -> Self {
-        Self { frame, visible: frame }
+        Self {
+            frame,
+            visible: frame,
+        }
     }
 }
 
@@ -39,7 +42,11 @@ pub enum Layout {
     /// `span` vertical columns starting at column `start` (0-based) of a grid
     /// with `of` columns. `{start: 0, span: 1, of: 3}` is the left third,
     /// `{start: 1, span: 3, of: 4}` the right three fourths.
-    Columns { start: u8, span: u8, of: u8 },
+    Columns {
+        start: u8,
+        span: u8,
+        of: u8,
+    },
 }
 
 /// A cell of an implicit `cols x rows` grid.
@@ -56,7 +63,14 @@ struct Cell {
 impl Layout {
     fn cell(self) -> Option<Cell> {
         let c = |col, col_span, cols, row, row_span, rows| {
-            Some(Cell { col, col_span, cols, row, row_span, rows })
+            Some(Cell {
+                col,
+                col_span,
+                cols,
+                row,
+                row_span,
+                rows,
+            })
         };
         match self {
             Layout::LeftHalf => c(0, 1, 2, 0, 1, 1),
@@ -99,7 +113,11 @@ impl Layout {
             let a = origin + len * f64::from(start) / f64::from(total);
             let b = origin + len * f64::from(start + count) / f64::from(total);
             let lead = if start == 0 { gap } else { gap / 2.0 };
-            let trail = if start + count == total { gap } else { gap / 2.0 };
+            let trail = if start + count == total {
+                gap
+            } else {
+                gap / 2.0
+            };
             (a + lead, b - trail)
         };
         let (x0, x1) = span(visible.x, visible.w, cell.col, cell.col_span, cell.cols);
@@ -112,7 +130,13 @@ fn center(visible: Rect, gap: f64, current: Rect) -> Rect {
     let area = visible.inset(gap, gap, gap, gap);
     let w = current.w.min(area.w);
     let h = current.h.min(area.h);
-    Rect::new(area.x + (area.w - w) / 2.0, area.y + (area.h - h) / 2.0, w, h).round_edges()
+    Rect::new(
+        area.x + (area.w - w) / 2.0,
+        area.y + (area.h - h) / 2.0,
+        w,
+        h,
+    )
+    .round_edges()
 }
 
 /// Repositions `actual` (the frame the application really accepted, which
@@ -123,7 +147,11 @@ pub fn anchor_clamped(target: Rect, actual: Rect, visible: Rect) -> Rect {
     fn axis(t0: f64, t1: f64, len: f64, v0: f64, v1: f64) -> f64 {
         let touches_start = (t0 - v0).abs() <= 1.0;
         let touches_end = (t1 - v1).abs() <= 1.0;
-        let mut p = if touches_end && !touches_start { t1 - len } else { t0 };
+        let mut p = if touches_end && !touches_start {
+            t1 - len
+        } else {
+            t0
+        };
         // Stay inside the visible area when possible; prefer the start edge
         // when the window is larger than the area.
         if p + len > v1 {
@@ -134,8 +162,20 @@ pub fn anchor_clamped(target: Rect, actual: Rect, visible: Rect) -> Rect {
         }
         p
     }
-    let x = axis(target.x, target.max_x(), actual.w, visible.x, visible.max_x());
-    let y = axis(target.y, target.max_y(), actual.h, visible.y, visible.max_y());
+    let x = axis(
+        target.x,
+        target.max_x(),
+        actual.w,
+        visible.x,
+        visible.max_x(),
+    );
+    let y = axis(
+        target.y,
+        target.max_y(),
+        actual.h,
+        visible.y,
+        visible.max_y(),
+    );
     Rect::new(x, y, actual.w, actual.h)
 }
 
@@ -212,7 +252,10 @@ mod tests {
         assert_eq!(f(Layout::TopLeft), Rect::new(0.0, 25.0, 720.0, 438.0));
         assert_eq!(f(Layout::TopRight), Rect::new(720.0, 25.0, 720.0, 438.0));
         assert_eq!(f(Layout::BottomLeft), Rect::new(0.0, 463.0, 720.0, 437.0));
-        assert_eq!(f(Layout::BottomRight), Rect::new(720.0, 463.0, 720.0, 437.0));
+        assert_eq!(
+            f(Layout::BottomRight),
+            Rect::new(720.0, 463.0, 720.0, 437.0)
+        );
     }
 
     #[test]
@@ -224,7 +267,14 @@ mod tests {
     fn thirds_tile_exactly() {
         let vis = Rect::new(0.0, 0.0, 1000.0, 800.0);
         let t: Vec<Rect> = (0..3)
-            .map(|i| Layout::Columns { start: i, span: 1, of: 3 }.frame(vis, 0.0, ANY))
+            .map(|i| {
+                Layout::Columns {
+                    start: i,
+                    span: 1,
+                    of: 3,
+                }
+                .frame(vis, 0.0, ANY)
+            })
             .collect();
         assert_eq!(t[0].x, 0.0);
         assert_eq!(t[0].max_x(), t[1].x);
@@ -237,9 +287,19 @@ mod tests {
     #[test]
     fn two_thirds_and_three_fourths() {
         let vis = Rect::new(0.0, 0.0, 1200.0, 800.0);
-        let l = Layout::Columns { start: 0, span: 2, of: 3 }.frame(vis, 0.0, ANY);
+        let l = Layout::Columns {
+            start: 0,
+            span: 2,
+            of: 3,
+        }
+        .frame(vis, 0.0, ANY);
         assert_eq!(l, Rect::new(0.0, 0.0, 800.0, 800.0));
-        let r = Layout::Columns { start: 1, span: 3, of: 4 }.frame(vis, 0.0, ANY);
+        let r = Layout::Columns {
+            start: 1,
+            span: 3,
+            of: 4,
+        }
+        .frame(vis, 0.0, ANY);
         assert_eq!(r, Rect::new(300.0, 0.0, 900.0, 800.0));
     }
 
@@ -247,18 +307,48 @@ mod tests {
     fn fourths() {
         let vis = Rect::new(0.0, 0.0, 1600.0, 800.0);
         for i in 0..4 {
-            let r = Layout::Columns { start: i, span: 1, of: 4 }.frame(vis, 0.0, ANY);
+            let r = Layout::Columns {
+                start: i,
+                span: 1,
+                of: 4,
+            }
+            .frame(vis, 0.0, ANY);
             assert_eq!(r, Rect::new(400.0 * f64::from(i), 0.0, 400.0, 800.0));
         }
     }
 
     #[test]
     fn invalid_columns() {
-        assert!(!Layout::Columns { start: 3, span: 1, of: 3 }.is_valid());
-        assert!(!Layout::Columns { start: 0, span: 0, of: 3 }.is_valid());
-        assert!(!Layout::Columns { start: 0, span: 1, of: 0 }.is_valid());
-        assert!(!Layout::Columns { start: 250, span: 10, of: 3 }.is_valid());
-        assert!(Layout::Columns { start: 2, span: 1, of: 3 }.is_valid());
+        assert!(!Layout::Columns {
+            start: 3,
+            span: 1,
+            of: 3
+        }
+        .is_valid());
+        assert!(!Layout::Columns {
+            start: 0,
+            span: 0,
+            of: 3
+        }
+        .is_valid());
+        assert!(!Layout::Columns {
+            start: 0,
+            span: 1,
+            of: 0
+        }
+        .is_valid());
+        assert!(!Layout::Columns {
+            start: 250,
+            span: 10,
+            of: 3
+        }
+        .is_valid());
+        assert!(Layout::Columns {
+            start: 2,
+            span: 1,
+            of: 3
+        }
+        .is_valid());
         assert!(Layout::Center.is_valid());
     }
 
@@ -283,7 +373,10 @@ mod tests {
         let c = Layout::Center.frame(VIS, 0.0, ANY);
         assert_eq!((c.w, c.h), (400.0, 300.0));
         assert!((c.center().x - VIS.center().x).abs() <= 0.5);
-        assert!((c.center().y - VIS.center().y).abs() <= 0.5, "rounded to whole points");
+        assert!(
+            (c.center().y - VIS.center().y).abs() <= 0.5,
+            "rounded to whole points"
+        );
     }
 
     #[test]
@@ -340,10 +433,19 @@ mod tests {
         let a = Screen::full(Rect::new(0.0, 0.0, 1000.0, 1000.0));
         let b = Screen::full(Rect::new(1000.0, 0.0, 1000.0, 1000.0));
         let s = [a, b];
-        assert_eq!(screen_for_frame(&s, Rect::new(900.0, 0.0, 300.0, 100.0)), Some(1));
-        assert_eq!(screen_for_frame(&s, Rect::new(800.0, 0.0, 300.0, 100.0)), Some(0));
+        assert_eq!(
+            screen_for_frame(&s, Rect::new(900.0, 0.0, 300.0, 100.0)),
+            Some(1)
+        );
+        assert_eq!(
+            screen_for_frame(&s, Rect::new(800.0, 0.0, 300.0, 100.0)),
+            Some(0)
+        );
         // Off-screen: nearest center.
-        assert_eq!(screen_for_frame(&s, Rect::new(5000.0, 0.0, 10.0, 10.0)), Some(1));
+        assert_eq!(
+            screen_for_frame(&s, Rect::new(5000.0, 0.0, 10.0, 10.0)),
+            Some(1)
+        );
         assert_eq!(screen_for_frame(&[], Rect::default()), None);
     }
 
